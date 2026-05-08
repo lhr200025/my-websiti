@@ -1,0 +1,12 @@
+{
+  "name": "workboard",
+  "version": "1.0.0",
+  "description": "工作看板 - 督办统筹协作工具",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工作看板</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"Microsoft YaHei","PingFang SC",sans-serif;background:#f0f2f5;color:#333;font-size:14px}
+button{cursor:pointer;font-family:inherit;font-size:13px}
+
+/* 顶栏 */
+.header{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);position:sticky;top:0;z-index:100}
+.h-inner{max-width:1240px;margin:0 auto;padding:0 16px;display:flex;align-items:center;height:56px}
+.h-logo{font-size:17px;font-weight:700;color:#1a3c6e;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.nav{display:flex;gap:0;height:56px;margin-left:20px}
+.nav-item{padding:0 16px;border:none;background:none;font-size:14px;color:#666;border-bottom:3px solid transparent;transition:all .2s;height:100%;white-space:nowrap;position:relative}
+.nav-item:hover{color:#1a3c6e}
+.nav-item.active{color:#1a3c6e;border-bottom-color:#1a3c6e;font-weight:600}
+.nav-badge{position:absolute;top:10px;right:4px;background:#e74c3c;color:#fff;font-size:10px;padding:0 5px;border-radius:8px;line-height:16px;min-width:16px;text-align:center}
+.h-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.h-date{color:#888;font-size:12px;white-space:nowrap}
+.h-btn{padding:3px 10px;border:1px solid #d9d9d9;border-radius:4px;background:#fff;color:#555;font-size:12px}
+.h-btn:hover{border-color:#1a3c6e;color:#1a3c6e}
+
+/* 主体 */
+.main{max-width:1240px;margin:0 auto;padding:14px 16px}
+.page{display:none}
+.page.active{display:block}
+
+/* 卡片 */
+.card{background:#fff;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:18px;margin-bottom:14px}
+.card-t{font-size:15px;font-weight:600;color:#1a3c6e;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.card-t .badge{margin-left:auto;font-weight:400;font-size:12px;color:#888}
+.card-t .more{margin-left:auto;font-weight:400;font-size:12px}
+
+/* ===== 工作台双栏布局 ===== */
+.db-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:768px){.db-row{grid-template-columns:1fr}}
+
+.db-card{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);padding:20px}
+.db-card-title{font-size:15px;font-weight:700;color:#1a3c6e;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #eee;display:flex;align-items:center;gap:8px}
+.db-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.db-stat-item{text-align:center;padding:12px 8px;border-radius:8px;background:#f8f9fb}
+.db-stat-item .num{font-size:26px;font-weight:700;color:#1a3c6e}
+.db-stat-item .label{font-size:12px;color:#888;margin-top:2px}
+.db-stat-item.green .num{color:#27ae60}
+.db-stat-item.orange .num{color:#e67e22}
+.db-stat-item.red .num{color:#e74c3c}
+.db-stat-item.blue .num{color:#1890ff}
+
+.progress-wrap{margin-top:12px}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:#888;margin-bottom:3px}
+.progress-bar{height:8px;background:#eee;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;background:#1a3c6e;border-radius:4px;transition:width .5s}
+.progress-fill.green{background:#27ae60}
+.progress-fill.orange{background:#e67e22}
+
+/* 统计卡片行 */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:700px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stat-box{background:#fff;border-radius:8px;padding:14px 12px;box-shadow:0 1px 4px rgba(0,0,0,.06);text-align:center}
+.stat-box .num{font-size:24px;font-weight:700}
+.stat-box .label{font-size:12px;color:#888;margin-top:2px}
+.sb-blue .num{color:#1a3c6e}.sb-red .num{color:#e74c3c}.sb-orange .num{color:#e67e22}.sb-green .num{color:#27ae60}
+
+/* 标签 */
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:500}
+.tag-pending{background:#f0f0f0;color:#888}
+.tag-doing{background:#e6f7ff;color:#1890ff}
+.tag-done{background:#f6ffed;color:#52c41a}
+
+/* 按钮 */
+.btn{padding:6px 14px;border:none;border-radius:4px;font-size:13px;transition:all .2s;display:inline-flex;align-items:center;gap:4px}
+.btn-pri{background:#1a3c6e;color:#fff}
+.btn-pri:hover{background:#15315a}
+.btn-sm{padding:2px 8px;font-size:12px}
+.btn-out{background:#fff;padding:4px 10px;border:1px solid #d9d9d9;border-radius:4px;color:#555;font-size:12px}
+.btn-out:hover{border-color:#1a3c6e;color:#1a3c6e}
+.btn-text{border:none;background:none;color:#1890ff;padding:2px 5px;font-size:12px}
+.btn-text:hover{color:#096dd9}
+.btn-text.dg{color:#e74c3c}
+.btn-text.dg:hover{color:#c0392b}
+.action-bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+
+/* 筛选 */
+.filter-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.filter-bar input,.filter-bar select{padding:4px 8px;border:1px solid #d9d9d9;border-radius:4px;font-size:12px}
+.filter-bar input:focus,.filter-bar select:focus{outline:none;border-color:#1a3c6e}
+.f-inp{min-width:140px}
+
+/* 类型切换按钮 */
+.type-tabs{display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap}
+.type-tab{padding:5px 14px;border:1px solid #d9d9d9;border-radius:16px;background:#fff;color:#555;font-size:12px;transition:all .2s}
+.type-tab:hover{border-color:#1a3c6e;color:#1a3c6e}
+.type-tab.active{background:#1a3c6e;border-color:#1a3c6e;color:#fff;font-weight:500}
+
+/* 表单 */
+.f-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;justify-content:center;align-items:center}
+.f-overlay.show{display:flex}
+.f-box{background:#fff;border-radius:10px;width:560px;max-width:94vw;max-height:90vh;overflow-y:auto;padding:22px}
+.f-box h3{font-size:16px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #eee;color:#1a3c6e}
+.fg{margin-bottom:11px}
+.fg label{display:block;font-size:12px;color:#555;margin-bottom:3px;font-weight:500}
+.fg input,.fg select,.fg textarea{width:100%;padding:6px 10px;border:1px solid #d9d9d9;border-radius:4px;font-size:13px;font-family:inherit}
+.fg input:focus,.fg select:focus,.fg textarea:focus{outline:none;border-color:#1a3c6e;box-shadow:0 0 0 2px rgba(26,60,110,.1)}
+.fg textarea{min-height:50px;resize:vertical}
+.fg .hlp{font-size:11px;color:#999;margin-top:2px}
+.f-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:600px){.f-row{grid-template-columns:1fr}}
+.f-act{display:flex;gap:10px;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid #eee}
+
+/* Toast */
+.toast{position:fixed;top:14px;right:14px;background:#333;color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;z-index:999;opacity:0;transform:translateY(-10px);transition:all .3s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* 确认 */
+.cf-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;justify-content:center;align-items:center}
+.cf-overlay.show{display:flex}
+.cf-box{background:#fff;border-radius:10px;padding:22px;max-width:360px;width:90%;text-align:center}
+.cf-box p{margin:8px 0 16px;font-size:14px;color:#555}
+.cf-box .btn{margin:0 6px}
+
+/* FAB */
+.fab{position:fixed;bottom:20px;right:20px;width:46px;height:46px;border-radius:50%;border:none;background:#1a3c6e;color:#fff;font-size:22px;box-shadow:0 4px 12px rgba(26,60,110,.3);transition:all .2s;z-index:50;display:flex;align-items:center;justify-content:center}
+.fab:hover{transform:scale(1.05);background:#15315a}
+
+/* 空状态 */
+.empty{padding:30px 20px;text-align:center;color:#bbb}
+.empty .icon{font-size:36px;margin-bottom:4px}
+.empty p{font-size:13px}
+
+/* ===== 督办事项列表 ===== */
+.sv-item{padding:12px 0;border-bottom:1px solid #f0f0f0}
+.sv-item:last-child{border-bottom:none}
+.sv-item.overdue{background:#fff5f3;margin:0 -18px;padding:12px 18px;border-radius:6px;border-left:3px solid #e74c3c}
+.sv-item.warn{background:#fffef5;margin:0 -18px;padding:12px 18px;border-radius:6px;border-left:3px solid #e67e22}
+.sv-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sv-tt{font-size:14px;font-weight:500}
+.sv-meta{font-size:12px;color:#888;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+.sv-src{font-size:11px;color:#aaa;margin-top:2px}
+.sv-act{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}
+.sv-type{display:inline-block;padding:0 8px;border-radius:3px;font-size:11px;font-weight:500;background:#f0f4ff;color:#1a3c6e;line-height:20px}
+.sv-type.meeting{background:#e6f7ff;color:#1890ff}
+.sv-type.onsite{background:#f6ffed;color:#52c41a}
+.sv-type.document{background:#fff7e6;color:#d46b08}
+.sv-type.other{background:#f5f5f5;color:#888}
+
+/* 催办记录 */
+.fu-list{margin-top:4px;font-size:11px;color:#999}
+.fu-list span{background:#f5f5f5;padding:0 6px;border-radius:3px;margin-right:3px;line-height:18px;display:inline-block;margin-bottom:2px}
+
+/* ===== 统筹列表 ===== */
+.pl-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f0f0}
+.pl-item:last-child{border-bottom:none}
+.pl-check{width:16px;height:16px;accent-color:#52c41a;cursor:pointer;flex-shrink:0}
+.pl-tt{flex:1;font-size:14px}
+.pl-tt.done{text-decoration:line-through;color:#aaa}
+.pl-meta{font-size:11px;color:#999;display:flex;gap:8px}
+.pl-right{flex-shrink:0;display:flex;gap:4px;align-items:center}
+
+/* 关注列表 */
+.urgent-item{padding:8px 0;border-bottom:1px solid #f5f5f5;font-size:13px;display:flex;align-items:center;gap:8px}
+.urgent-item:last-child{border-bottom:none}
+.urgent-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.urgent-dot.red{background:#e74c3c}
+.urgent-dot.orange{background:#e67e22}
+.urgent-item .ui-tt{flex:1}
+.urgent-item .ui-meta{font-size:11px;color:#999;white-space:nowrap}
+
+/* 汇总方块 */
+.summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.summary-item{padding:12px;border-radius:8px;background:#f8f9fb;text-align:center}
+.summary-item .num{font-size:20px;font-weight:700}
+.summary-item .label{font-size:11px;color:#888;margin-top:2px}
+.summary-item .sub{font-size:11px;color:#999;margin-top:4px}
+.summary-item.sm-blue .num{color:#1a3c6e}
+.summary-item.sm-green .num{color:#27ae60}
+
+/* 底栏统计行 */
+.footer-stat{display:flex;gap:16px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eee;margin-top:12px;font-size:12px;color:#888}
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<header class="header">
+<div class="h-inner">
+  <span class="h-logo">&#9776; 工作看板</span>
+  <nav class="nav">
+    <button class="nav-item active" data-tab="dashboard">工作台</button>
+    <button class="nav-item" data-tab="supervise">督办 <span class="nav-badge" id="svBadge" style="display:none">0</span></button>
+    <button class="nav-item" data-tab="plan">统筹 <span class="nav-badge" id="plBadge" style="display:none">0</span></button>
+  </nav>
+  <div class="h-right">
+    <span class="h-date" id="dateDisplay"></span>
+    <button class="h-btn" onclick="exportData()">备份</button>
+    <button class="h-btn" onclick="exportShare()" style="background:#1a3c6e;color:#fff;border-color:#1a3c6e">分享版</button>
+    <button class="h-btn" onclick="$('impFile').click()">导入</button>
+    <input type="file" id="impFile" accept=".json" style="display:none" onchange="importData(event)">
+  </div>
+</div>
+</header>
+
+<button class="fab" onclick="quickAdd()">+</button>
+
+<div class="main">
+
+<!-- ===== 页面1: 工作台 ===== -->
+<div class="page active" id="page-dashboard">
+
+  <!-- 两大板块 -->
+  <div class="db-row">
+    <!-- 督办情况 -->
+    <div class="db-card">
+      <div class="db-card-title">&#128203; 督办情况</div>
+      <div id="dbSupervise"></div>
+    </div>
+    <!-- 统筹情况 -->
+    <div class="db-card">
+      <div class="db-card-title">&#128200; 统筹情况</div>
+      <div id="dbPlan"></div>
+    </div>
+  </div>
+
+  <!-- 需要关注 -->
+  <div class="card">
+    <div class="card-t">&#128227; 需要关注</div>
+    <div id="dbUrgent"></div>
+  </div>
+
+  <!-- 各类交办完成 + 近期统筹 -->
+  <div class="db-row">
+    <div class="card">
+      <div class="card-t">&#128202; 各类交办完成情况</div>
+      <div id="dbByType"></div>
+    </div>
+    <div class="card">
+      <div class="card-t">&#128197; 近期统筹安排</div>
+      <div id="dbUpcoming"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 页面2: 督办 ===== -->
+<div class="page" id="page-supervise">
+  <div class="action-bar">
+    <button class="btn btn-pri" onclick="showSvForm()">+ 新增交办</button>
+    <span style="font-size:12px;color:#888;margin-left:4px">超期<span style="color:#e74c3c;font-weight:600" id="svOverdueCount">0</span> | 临期<span style="color:#e67e22;font-weight:600" id="svWarnCount">0</span></span>
+  </div>
+  <!-- 类型切换 -->
+  <div class="type-tabs" id="svTypeTabs">
+    <button class="type-tab active" data-type="all" onclick="switchSvType('all')">全部</button>
+    <button class="type-tab" data-type="meeting" onclick="switchSvType('meeting')">会议交办</button>
+    <button class="type-tab" data-type="onsite" onclick="switchSvType('onsite')">现场交办</button>
+    <button class="type-tab" data-type="document" onclick="switchSvType('document')">文件签批</button>
+    <button class="type-tab" data-type="other" onclick="switchSvType('other')">其他</button>
+  </div>
+  <div class="filter-bar">
+    <input class="f-inp" id="svSearch" placeholder="搜索事项..." oninput="renderSv()">
+    <select id="svStatusFilter" onchange="renderSv()">
+      <option value="all">全部状态</option>
+      <option value="pending">未完成</option>
+      <option value="done">已完成</option>
+    </select>
+    <select id="svRespFilter" onchange="renderSv()">
+      <option value="all">全部责任单位</option>
+    </select>
+  </div>
+  <div class="card" style="padding:0 18px 6px">
+    <div id="svList"></div>
+  </div>
+</div>
+
+<!-- ===== 页面3: 统筹 ===== -->
+<div class="page" id="page-plan">
+  <div class="action-bar">
+    <button class="btn btn-pri" onclick="showPlForm()">+ 新增事项</button>
+  </div>
+  <div class="type-tabs" id="plTypeTabs">
+    <button class="type-tab active" data-type="all" onclick="switchPlType('all')">全部</button>
+    <button class="type-tab" data-type="meeting" onclick="switchPlType('meeting')">会议</button>
+    <button class="type-tab" data-type="research" onclick="switchPlType('research')">调研</button>
+    <button class="type-tab" data-type="report" onclick="switchPlType('report')">汇报</button>
+  </div>
+  <div class="filter-bar">
+    <input class="f-inp" id="plSearch" placeholder="搜索..." oninput="renderPl()">
+    <select id="plStatusFilter" onchange="renderPl()">
+      <option value="all">全部</option>
+      <option value="pending">未开展</option>
+      <option value="done">已开展</option>
+    </select>
+    <select id="plDeptFilter" onchange="renderPl()">
+      <option value="all">全部牵头部门</option>
+    </select>
+  </div>
+  <div class="card" style="padding:0 18px 6px">
+    <div id="plList"></div>
+  </div>
+</div>
+
+</div><!-- /.main -->
+
+<!-- 表单弹窗 -->
+<div class="f-overlay" id="formOverlay"><div class="f-box" id="formBox"></div></div>
+<!-- 确认弹窗 -->
+<div class="cf-overlay" id="cfOverlay">
+<div class="cf-box">
+  <h3 style="color:#333;font-size:15px" id="cfTitle">确认？</h3>
+  <p id="cfMsg"></p>
+  <div><button class="btn btn-out" onclick="closeCf()">取消</button><button class="btn btn-pri" id="cfBtn" style="background:#e74c3c">确认</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<!-- 服务端注入的数据占位（单机使用时为null） -->
+<script>window.__INITIAL_DATA__ = null;</script>
+<script>
+// ===== 数据层 =====
+const IS_SERVER = window.__INITIAL_DATA__ !== null;
+const IS_SHARE = window.__SHARE_DATA__ !== undefined;
+const SK='gwk_v3';
+
+function defData(){return {supervises:[],plans:[],nextId:1,sys:{warnDays:3}}}
+
+function loadData() {
+  // 分享版模式：数据在页面变量中（兼容微信等不支持 localStorage 的环境）
+  if (IS_SHARE) return window.__SHARE_DATA__;
+  // 服务端模式：直接使用注入的数据
+  if (IS_SERVER) return window.__INITIAL_DATA__;
+  // 单机模式：使用 localStorage
+  try {
+    let r = localStorage.getItem(SK);
+    if (!r) return defData();
+    let d = JSON.parse(r);
+    d.supervises ||= []; d.plans ||= []; d.nextId ||= 1; d.sys ||= {warnDays: 3};
+    return d;
+  } catch { return defData(); }
+}
+
+let data = loadData();
+
+function save() {
+  if (IS_SHARE) {
+    // 分享版模式：数据在内存中，无需持久化（可重新导出）
+    return;
+  }
+  if (IS_SERVER) {
+    // 服务端模式：通过 API 保存
+    fetch('/api/data', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    }).catch(e => console.error('保存失败', e));
+    return;
+  }
+  // 单机模式：保存到 localStorage
+  localStorage.setItem(SK, JSON.stringify(data));
+}
+
+// 服务端模式：每60秒自动刷新数据
+if (IS_SERVER) {
+  setInterval(() => {
+    fetch('/api/data')
+      .then(r => r.json())
+      .then(d => {
+        const oldVer = JSON.stringify(data);
+        data = d;
+        // 只在有变化时刷新界面
+        if (JSON.stringify(data) !== oldVer) {
+          renderAll();
+          toast('数据已更新（其他同事修改了内容）');
+        }
+      })
+      .catch(() => {});
+  }, 60000);
+}
+
+function idn(){return ++data.nextId}
+
+// ===== 工具 =====
+function $(id){return document.getElementById(id)}
+function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function nowStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function fmtDate(s){if(!s)return'';let p=s.split('-');return p[0]+'年'+parseInt(p[1])+'月'+parseInt(p[2])+'日'}
+function daysUntil(s){if(!s)return 9999;let t=new Date(s+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);return Math.floor((t-n)/86400000)}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+const TYPE_LABEL={meeting:'会议交办',onsite:'现场交办',document:'文件签批',other:'其他'};
+const TYPE_CLASS={meeting:'meeting',onsite:'onsite',document:'document',other:'other'};
+const STATUS_MAP={pending:'未完成',done:'已完成'};
+const PL_TYPE={meeting:'会议',research:'调研',report:'汇报'};
+
+function toast(m){let e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2000)}
+function cf(title,msg,cb){$('cfTitle').textContent=title;$('cfMsg').textContent=msg;$('cfBtn').onclick=()=>{if(cb)cb()};$('cfOverlay').classList.add('show')}
+function closeCf(){$('cfOverlay').classList.remove('show')}
+
+// ===== 导航 =====
+document.querySelectorAll('.nav-item').forEach(tab=>{
+  tab.addEventListener('click',function(){
+    document.querySelectorAll('.nav-item').forEach(t=>t.classList.remove('active'));
+    this.classList.add('active');
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    $('page-'+this.dataset.tab).classList.add('active');
+    renderAll();
+  })
+})
+
+// ===== 督办类型切换 =====
+let svType='all';
+function switchSvType(t){svType=t;document.querySelectorAll('#svTypeTabs .type-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===t));renderSv()}
+let plType='all';
+function switchPlType(t){plType=t;document.querySelectorAll('#plTypeTabs .type-tab').forEach(b=>b.classList.toggle('active',b.dataset.type===t));renderPl()}
+
+// ===== 表单：督办 =====
+function showSvForm(editData){
+  const o=$('formOverlay'),b=$('formBox');
+  const a=editData||{type:'meeting',assignDate:today(),source:'',deadline:'',responsible:'',note:'',content:''};
+  const isE=!!editData;
+  const types=[{v:'meeting',l:'会议交办'},{v:'onsite',l:'现场交办'},{v:'document',l:'文件签批'},{v:'other',l:'其他'}];
+  b.innerHTML=`<h3>${isE?'编辑交办事项':'新增交办事项'}</h3>
+    <div class="f-row">
+      <div class="fg"><label>交办方式 <span style="color:#e74c3c">*</span></label>
+        <select id="f_type">${types.map(t=>`<option value="${t.v}" ${a.type===t.v?'selected':''}>${t.l}</option>`).join('')}</select></div>
+      <div class="fg"><label>交办时间</label><input id="f_ad" type="date" value="${a.assignDate||today()}"></div>
+    </div>
+    <div class="fg"><label>事项内容 <span style="color:#e74c3c">*</span></label>
+      <textarea id="f_cont" placeholder="例：起草XX工作实施方案">${esc(a.content)}</textarea></div>
+    <div class="fg"><label>交办来源</label>
+      <input id="f_src" value="${esc(a.source||'')}" placeholder="例：5月6日局长办公会 / XX现场调研"></div>
+    <div class="f-row">
+      <div class="fg"><label>截止时间</label><input id="f_ddl" type="date" value="${a.deadline||''}"></div>
+      <div class="fg"><label>责任单位</label><input id="f_resp" value="${esc(a.responsible||'')}" placeholder="例：办公室"></div>
+    </div>
+    <div class="fg"><label>备注</label><textarea id="f_note" style="min-height:40px">${esc(a.note||'')}</textarea></div>
+    <div class="f-act"><button class="btn btn-out" onclick="closeForm()">取消</button>
+      <button class="btn btn-pri" onclick="saveSv(${isE?a.id:'null'})">保存</button></div>`;
+  o.classList.add('show');
+}
+
+function saveSv(id){
+  let c=$('f_cont').value.trim();if(!c){toast('请输入事项内容');return}
+  let obj={
+    type:$('f_type').value,assignDate:$('f_ad').value||today(),content:c,
+    source:$('f_src').value.trim(),deadline:$('f_ddl').value,
+    responsible:$('f_resp').value.trim(),note:$('f_note').value.trim()
+  };
+  if(id){let a=data.supervises.find(x=>x.id===id);if(a)Object.assign(a,obj)}
+  else{obj.id=idn();obj.status='pending';obj.followups=[];obj.createdAt=nowStr();data.supervises.push(obj)}
+  save();closeForm();renderAll();toast(id?'已更新':'已添加')
+}
+
+function delSv(id){cf('删除交办','确定要删除此交办事项吗？',()=>{data.supervises=data.supervises.filter(a=>a.id!==id);save();closeCf();renderAll();toast('已删除')})}
+function toggleSvDone(id){
+  let a=data.supervises.find(x=>x.id===id);if(!a)return
+  a.status=a.status==='done'?'pending':'done';a.doneAt=a.status==='done'?nowStr():undefined;save();renderAll()
+}
+function showUrge(id){
+  let a=data.supervises.find(x=>x.id===id);if(!a)return
+  let o=$('formOverlay'),b=$('formBox');
+  b.innerHTML=`<h3>记录催办</h3>
+    <div style="font-size:13px;color:#555;margin-bottom:10px"><strong>${esc(a.content)}</strong></div>
+    <div style="font-size:12px;color:#888;margin-bottom:10px">责任单位：${esc(a.responsible||'-')} | 截止：${a.deadline?fmtDate(a.deadline):'-'}</div>
+    ${a.followups&&a.followups.length?`<div style="margin-bottom:10px;font-size:12px;background:#f9f9f9;padding:8px;border-radius:4px">
+      <div style="font-weight:500;color:#888;margin-bottom:4px">历史催办：</div>
+      ${a.followups.map(f=>`<div style="color:#999;margin:2px 0"><span style="color:#888">${esc(f.date)}</span> ${esc(f.note)}</div>`).join('')}</div>`:''}
+    <div class="fg"><label>本次催办情况</label><textarea id="f_ug" style="min-height:50px" placeholder="例：已电话联系，正在起草中，预计X号完成"></textarea></div>
+    <div class="f-act"><button class="btn btn-out" onclick="closeForm()">取消</button><button class="btn btn-pri" onclick="saveUrge(${id})">保存</button></div>`;
+  o.classList.add('show');
+}
+function saveUrge(id){
+  let n=$('f_ug').value.trim();if(!n){toast('请填写催办情况');return}
+  let a=data.supervises.find(x=>x.id===id);if(!a)return
+  a.followups||=[];a.followups.push({date:today(),note:n});save();closeForm();renderAll();toast('催办记录已保存')
+}
+function editSv(id){let a=data.supervises.find(x=>x.id===id);if(a)showSvForm(a)}
+
+// ===== 表单：统筹 =====
+function showPlForm(editData){
+  let o=$('formOverlay'),b=$('formBox');
+  let p=editData||{type:'meeting',title:'',expectedDate:'',department:'',note:''};
+  let isE=!!editData;
+  b.innerHTML=`<h3>${isE?'编辑统筹事项':'新增统筹事项'}</h3>
+    <div class="f-row">
+      <div class="fg"><label>类型 <span style="color:#e74c3c">*</span></label>
+        <select id="f_pt">
+          <option value="meeting" ${p.type==='meeting'?'selected':''}>会议</option>
+          <option value="research" ${p.type==='research'?'selected':''}>调研</option>
+          <option value="report" ${p.type==='report'?'selected':''}>汇报</option>
+        </select></div>
+      <div class="fg"><label>预计开展时间</label><input id="f_pd" type="date" value="${p.expectedDate||''}"></div>
+    </div>
+    <div class="fg"><label>事项名称 <span style="color:#e74c3c">*</span></label>
+      <input id="f_ptt" value="${esc(p.title)}" placeholder="例：XX领域专项整治推进会"></div>
+    <div class="fg"><label>牵头部门</label><input id="f_pdp" value="${esc(p.department||'')}" placeholder="例：办公室"></div>
+    <div class="fg"><label>备注</label><textarea id="f_pnt" style="min-height:40px">${esc(p.note||'')}</textarea></div>
+    <div class="f-act"><button class="btn btn-out" onclick="closeForm()">取消</button>
+      <button class="btn btn-pri" onclick="savePl(${isE?p.id:'null'})">保存</button></div>`;
+  o.classList.add('show');
+}
+
+function savePl(id){
+  let t=$('f_ptt').value.trim();if(!t){toast('请输入事项名称');return}
+  let obj={type:$('f_pt').value,title:t,expectedDate:$('f_pd').value,department:$('f_pdp').value.trim(),note:$('f_pnt').value.trim()};
+  if(id){let p=data.plans.find(x=>x.id===id);if(p)Object.assign(p,obj)}
+  else{obj.id=idn();obj.status='pending';obj.createdAt=nowStr();data.plans.push(obj)}
+  save();closeForm();renderAll();toast(id?'已更新':'已添加')
+}
+function delPl(id){cf('删除事项','确定要删除吗？',()=>{data.plans=data.plans.filter(p=>p.id!==id);save();closeCf();renderAll();toast('已删除')})}
+function togglePl(id){let p=data.plans.find(x=>x.id===id);if(!p)return;p.status=p.status==='done'?'pending':'done';save();renderAll()}
+function editPl(id){let p=data.plans.find(x=>x.id===id);if(p)showPlForm(p)}
+
+// ===== 快速添加 =====
+function quickAdd(){
+  let o=$('formOverlay'),b=$('formBox');
+  b.innerHTML=`<h3>快速记录</h3><p style="color:#888;margin-bottom:14px;font-size:13px">选择要记录的类型：</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn btn-pri" onclick="closeForm();showSvForm()" style="padding:14px;font-size:14px">&#128203; 督办·新增交办</button>
+      <button class="btn btn-pri" onclick="closeForm();showPlForm()" style="padding:14px;font-size:14px;background:#27ae60">&#128200; 统筹·新增事项</button>
+      <button class="btn" onclick="closeForm()" style="padding:14px;font-size:14px;background:#eee;color:#666;grid-column:1/-1">取消</button>
+    </div>`;
+  o.classList.add('show');
+}
+function closeForm(){$('formOverlay').classList.remove('show')}
+
+// =====================================================
+// 渲染：工作台
+// =====================================================
+function renderDB(){
+  const sv=data.supervises;
+  const pl=data.plans;
+  const total=sv.length;
+  const done=sv.filter(a=>a.status==='done').length;
+  const undone=total-done;
+  const rate=total?Math.round(done/total*100):0;
+
+  // 督办情况
+  $('dbSupervise').innerHTML=`
+    <div class="db-stat-grid">
+      <div class="db-stat-item"><div class="num">${total}</div><div class="label">交办事项</div></div>
+      <div class="db-stat-item green"><div class="num">${done}</div><div class="label">已完成</div></div>
+      <div class="db-stat-item orange"><div class="num">${undone}</div><div class="label">未完成</div></div>
+      <div class="db-stat-item blue"><div class="num">${rate}%</div><div class="label">完成率</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>完成进度</span><span>${done}/${total}</span></div>
+      <div class="progress-bar"><div class="progress-fill ${rate>=80?'green':rate>=50?'':'orange'}" style="width:${rate}%"></div></div>
+    </div>`;
+
+  // 统筹情况
+  const mtg=pl.filter(p=>p.type==='meeting'&&p.status!=='done').length;
+  const rsc=pl.filter(p=>p.type==='research'&&p.status!=='done').length;
+  const rpt=pl.filter(p=>p.type==='report'&&p.status!=='done').length;
+  const plTotal=pl.filter(p=>p.status!=='done').length;
+  $('dbPlan').innerHTML=`
+    <div class="db-stat-grid">
+      <div class="db-stat-item"><div class="num">${mtg}</div><div class="label">待开会议</div></div>
+      <div class="db-stat-item blue"><div class="num">${rsc}</div><div class="label">待调研</div></div>
+      <div class="db-stat-item orange"><div class="num">${rpt}</div><div class="label">待汇报</div></div>
+      <div class="db-stat-item green"><div class="num">${plTotal}</div><div class="label">合计待办</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>统筹完成</span><span>${pl.filter(p=>p.status==='done').length}/${pl.length}</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pl.length?Math.round(pl.filter(p=>p.status==='done').length/pl.length*100):0}%"></div></div>
+    </div>`;
+
+  // 需要关注
+  let urgent=[];
+  sv.filter(a=>a.status!=='done').forEach(a=>{
+    let d=a.deadline?daysUntil(a.deadline):null;
+    if(d!==null&&d<0)urgent.push({...a,urgent:'overdue',days:d});
+    else if(d!==null&&d<=data.sys.warnDays)urgent.push({...a,urgent:'warn',days:d});
+  });
+  urgent.sort((a,b)=>a.days-b.days);
+  if(!urgent.length){
+    $('dbUrgent').innerHTML='<div class="empty"><p>暂无需要关注的事项</p></div>';
+  }else{
+    $('dbUrgent').innerHTML=urgent.slice(0,12).map(a=>{
+      let cls=a.days<0?'red':'orange';
+      let lbl=a.days<0?`已超期 ${-a.days}天`:`还剩 ${a.days}天`;
+      return `<div class="urgent-item">
+        <span class="urgent-dot ${cls}"></span>
+        <span class="ui-tt">${esc(a.content)}</span>
+        <span class="ui-meta">${esc(a.responsible||'')} ${lbl}</span>
+      </div>`
+    }).join('');
+    if(urgent.length>12)$('dbUrgent').innerHTML+=`<div style="text-align:center;padding:6px;font-size:12px;color:#999">...还有${urgent.length-12}项</div>`;
+  }
+
+  // 各类交办完成情况
+  const types=['meeting','onsite','document','other'];
+  $('dbByType').innerHTML=types.map(t=>{
+    let items=sv.filter(a=>a.type===t);
+    let d=items.filter(a=>a.status==='done').length;
+    let sub=items.filter(a=>a.status!=='done'&&a.deadline&&daysUntil(a.deadline)<0);
+    return `<div style="display:flex;align-items:center;padding:7px 0;border-bottom:1px solid #f5f5f5;font-size:13px">
+      <span class="sv-type ${TYPE_CLASS[t]}">${TYPE_LABEL[t]}</span>
+      <span style="margin-left:8px;flex:1">共 ${items.length} 项</span>
+      <span style="color:#27ae60">${d} 完成</span>
+      <span style="margin:0 8px;color:#ddd">|</span>
+      <span style="${sub.length?'color:#e74c3c':''}">${sub.length} 超期</span>
+    </div>`
+  }).join('');
+
+  // 近期统筹（本周+下周未完成的按日期排序）
+  let upcoming=pl.filter(p=>p.status!=='done'&&p.expectedDate).sort((a,b)=>(a.expectedDate||'').localeCompare(b.expectedDate||'')).slice(0,8);
+  if(!upcoming.length){
+    $('dbUpcoming').innerHTML='<div class="empty"><p>暂无近期安排</p></div>';
+  }else{
+    $('dbUpcoming').innerHTML=upcoming.map(p=>{
+      let days=p.expectedDate?daysUntil(p.expectedDate):null;
+      let lbl=days!==null?(days<0?`已过期${-days}天`:(days===0?'今天':(days<=3?`${days}天后`:`${fmtDate(p.expectedDate)}`))):'';
+      return `<div style="display:flex;align-items:center;padding:7px 0;border-bottom:1px solid #f5f5f5;font-size:13px">
+        <span class="sv-type" style="background:#f0f4ff;color:#1a3c6e;font-size:10px">${PL_TYPE[p.type]||p.type}</span>
+        <span style="margin-left:8px;flex:1">${esc(p.title)}</span>
+        <span style="font-size:11px;color:#999">${esc(p.department||'')} ${lbl}</span>
+      </div>`
+    }).join('');
+  }
+}
+
+// =====================================================
+// 渲染：督办
+// =====================================================
+function renderSv(){
+  let search=($('svSearch').value||'').toLowerCase();
+  let status=$('svStatusFilter').value;
+  let resp=$('svRespFilter').value;
+
+  // 更新筛选下拉
+  let resps=[...new Set(data.supervises.map(a=>a.responsible).filter(Boolean))];
+  let sel=$('svRespFilter'),cv=sel.value;
+  sel.innerHTML='<option value="all">全部责任单位</option>'+resps.map(r=>`<option value="${r}">${esc(r)}</option>`).join('');sel.value=cv;
+
+  let list=[...data.supervises];
+  if(svType!=='all')list=list.filter(a=>a.type===svType);
+  if(search)list=list.filter(a=>a.content.toLowerCase().includes(search)||(a.source||'').toLowerCase().includes(search));
+  if(status!=='all')list=list.filter(a=>a.status===status);
+  if(resp!=='all')list=list.filter(a=>a.responsible===resp);
+  list.sort((a,b)=>{if(a.status!=='done'&&b.status==='done')return -1;if(a.status==='done'&&b.status!=='done')return 1;let da=a.deadline?daysUntil(a.deadline):9999,db=b.deadline?daysUntil(b.deadline):9999;return da-db});
+
+  // 统计超期/临期
+  let oCnt=list.filter(a=>a.status!=='done'&&a.deadline&&daysUntil(a.deadline)<0).length;
+  let wCnt=list.filter(a=>a.status!=='done'&&a.deadline&&daysUntil(a.deadline)>=0&&daysUntil(a.deadline)<=data.sys.warnDays).length;
+  $('svOverdueCount').textContent=oCnt;
+  $('svWarnCount').textContent=wCnt;
+
+  if(!list.length){
+    $('svList').innerHTML='<div class="empty"><div class="icon">&#128203;</div><p>暂无交办事项</p></div>';return
+  }
+  $('svList').innerHTML=list.map(a=>{
+    let d=a.deadline?daysUntil(a.deadline):null;
+    let cls='';let dl='';
+    if(a.status!=='done'&&d!==null&&d<0){cls='overdue';dl=`<span style="color:#e74c3c">已超期 ${-d}天</span>`}
+    else if(a.status!=='done'&&d!==null&&d<=data.sys.warnDays){cls='warn';dl=`<span style="color:#e67e22">还剩 ${d}天</span>`}
+    else if(a.deadline)dl=`截止 ${fmtDate(a.deadline)}`;
+    let uc=a.followups?a.followups.length:0;
+    return `<div class="sv-item ${cls}">
+      <div class="sv-hd">
+        <div><span class="sv-type ${TYPE_CLASS[a.type]}">${TYPE_LABEL[a.type]||a.type}</span>
+        <span class="sv-tt" style="margin-left:6px">${esc(a.content)}</span></div>
+        <span class="tag ${a.status==='done'?'tag-done':'tag-pending'}">${STATUS_MAP[a.status]}</span>
+      </div>
+      <div class="sv-meta">
+        ${a.responsible?'<strong>'+esc(a.responsible)+'</strong>':''}
+        ${dl||''}
+        ${a.assignDate?'交办：'+fmtDate(a.assignDate):''}
+      </div>
+      ${a.source?`<div class="sv-src">来源：${esc(a.source)}</div>`:''}
+      ${uc>0?`<div class="fu-list">已催办${uc}次：`+a.followups.slice(-2).map(f=>`<span>${esc(f.date)} ${esc(f.note)}</span>`).join('')+`</div>`:''}
+      <div class="sv-act">
+        <button class="btn btn-sm btn-out" onclick="toggleSvDone(${a.id})">${a.status==='done'?'撤销':'标记完成'}</button>
+        <button class="btn btn-sm btn-out" onclick="showUrge(${a.id})">催办${uc?' ('+uc+')':''}</button>
+        <button class="btn btn-sm btn-out" onclick="editSv(${a.id})">编辑</button>
+        <button class="btn btn-sm btn-text dg" onclick="delSv(${a.id})">删除</button>
+      </div>
+      ${a.note?`<div style="font-size:11px;color:#999;margin-top:4px">备注：${esc(a.note)}</div>`:''}
+    </div>`
+  }).join('');
+}
+
+// =====================================================
+// 渲染：统筹
+// =====================================================
+function renderPl(){
+  let search=($('plSearch').value||'').toLowerCase();
+  let status=$('plStatusFilter').value;
+  let dept=$('plDeptFilter').value;
+
+  let depts=[...new Set(data.plans.map(p=>p.department).filter(Boolean))];
+  let sel=$('plDeptFilter'),cv=sel.value;
+  sel.innerHTML='<option value="all">全部牵头部门</option>'+depts.map(d=>`<option value="${d}">${esc(d)}</option>`).join('');sel.value=cv;
+
+  let list=[...data.plans];
+  if(plType!=='all')list=list.filter(p=>p.type===plType);
+  if(search)list=list.filter(p=>p.title.toLowerCase().includes(search));
+  if(status!=='all')list=list.filter(p=>p.status===status);
+  if(dept!=='all')list=list.filter(p=>p.department===dept);
+  list.sort((a,b)=>{if(a.status!=='done'&&b.status==='done')return -1;if(a.status==='done'&&b.status!=='done')return 1;return (a.expectedDate||'9999-99-99').localeCompare(b.expectedDate||'9999-99-99')});
+
+  if(!list.length){
+    $('plList').innerHTML='<div class="empty"><div class="icon">&#128200;</div><p>暂无统筹事项</p></div>';return
+  }
+  $('plList').innerHTML=list.map(p=>{
+    let days=p.expectedDate?daysUntil(p.expectedDate):null;
+    let dl='';
+    if(p.status!=='done'&&days!==null){if(days<0)dl=`<span style="color:#e74c3c">已过期${-days}天</span>`;else if(days===0)dl=`<span style="color:#e67e22">今天</span>`;else if(days<=3)dl=`<span style="color:#e67e22">${days}天后</span>`;else if(days<=30)dl=`${days}天后`;else if(p.expectedDate)dl=fmtDate(p.expectedDate)}
+    return `<div class="pl-item">
+      <input type="checkbox" class="pl-check" ${p.status==='done'?'checked':''} onchange="togglePl(${p.id})">
+      <span class="pl-tt ${p.status==='done'?'done':''}">
+        <span class="sv-type" style="font-size:10px;padding:0 6px;line-height:18px">${PL_TYPE[p.type]||p.type}</span>
+        ${esc(p.title)}
+      </span>
+      <span class="pl-meta">${p.department?esc(p.department):''} ${dl}</span>
+      <span class="tag ${p.status==='done'?'tag-done':'tag-pending'}">${p.status==='done'?'已开展':'待开展'}</span>
+      <div class="pl-right">
+        <button class="btn-text" onclick="editPl(${p.id})">编辑</button>
+        <button class="btn-text dg" onclick="delPl(${p.id})">删除</button>
+      </div>
+    </div>`
+  }).join('');
+
+  // 统计
+  $('plBadge').textContent=data.plans.filter(p=>p.status!=='done').length;
+  $('plBadge').style.display=data.plans.filter(p=>p.status!=='done').length?'':'none';
+}
+
+// =====================================================
+// 导出导入
+// =====================================================
+function exportData(){
+  let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  let url=URL.createObjectURL(blob);
+  let a=document.createElement('a');a.href=url;a.download='工作看板备份_'+today()+'.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);toast('备份已下载')
+}
+// 导出分享版：生成一个包含所有数据的 .html 文件
+function exportShare(){
+  try{
+    // 1. 获取样式和脚本
+    let styleText=document.querySelector('style').textContent;
+    let scriptText='';
+    document.querySelectorAll('script:not([src])').forEach(s=>{
+      let t=s.textContent;
+      if(t.includes('__INITIAL_DATA__')||t.includes('__APP_HTML__')||t.includes('__SHARE_DATA__'))return;
+      scriptText+=t+'\n';
+    });
+    // 2. 编码数据
+    let dataStr=encodeURIComponent(JSON.stringify(data));
+    // 3. 构建完整的 HTML（数据直接写死在脚本里）
+    let html='<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1.0">\n<title>工作看板 - 分享版</title>\n<style>'+styleText+'</style>\n</head>\n<body>\n<header class="header"><div class="h-inner"><span class="h-logo">&#9776; 工作看板</span><nav class="nav"><button class="nav-item active" data-tab="dashboard">工作台</button><button class="nav-item" data-tab="supervise">督办</button><button class="nav-item" data-tab="plan">统筹</button></nav><div class="h-right"><span class="h-date" id="dateDisplay"></span><button class="h-btn" onclick="exportShare()" style="background:#1a3c6e;color:#fff;border-color:#1a3c6e">分享版</button><button class="h-btn" onclick="exportData()">备份</button><button class="h-btn" onclick="$(\'impFile\').click()">导入</button><input type="file" id="impFile" accept=".json" style="display:none" onchange="importData(event)"></div></div></header>\n<button class="fab" onclick="quickAdd()">+</button>\n<div class="main"><div class="page active" id="page-dashboard"><div class="stats" id="statsContainer"></div><div class="card"><div class="card-t">&#128227; 需要关注</div><div id="dbUrgent"></div></div><div class="db-row"><div class="card"><div class="card-t">&#128203; 督办情况</div><div id="dbSupervise"></div></div><div class="card"><div class="card-t">&#128200; 统筹情况</div><div id="dbPlan"></div></div></div><div class="db-row"><div class="card"><div class="card-t">&#128202; 各类交办完成情况</div><div id="dbByType"></div></div><div class="card"><div class="card-t">&#128197; 近期统筹安排</div><div id="dbUpcoming"></div></div></div></div><div class="page" id="page-supervise"><div class="action-bar"><button class="btn btn-pri" onclick="showSvForm()">+ 新增交办</button><span style="font-size:12px;color:#888;margin-left:4px">超期<span style="color:#e74c3c;font-weight:600" id="svOverdueCount">0</span> | 临期<span style="color:#e67e22;font-weight:600" id="svWarnCount">0</span></span></div><div class="type-tabs" id="svTypeTabs"><button class="type-tab active" data-type="all" onclick="switchSvType(\'all\')">全部</button><button class="type-tab" data-type="meeting" onclick="switchSvType(\'meeting\')">会议交办</button><button class="type-tab" data-type="onsite" onclick="switchSvType(\'onsite\')">现场交办</button><button class="type-tab" data-type="document" onclick="switchSvType(\'document\')">文件签批</button><button class="type-tab" data-type="other" onclick="switchSvType(\'other\')">其他</button></div><div class="filter-bar"><input class="f-inp" id="svSearch" placeholder="搜索事项..." oninput="renderSv()"><select id="svStatusFilter" onchange="renderSv()"><option value="all">全部状态</option><option value="pending">未完成</option><option value="done">已完成</option></select><select id="svRespFilter" onchange="renderSv()"><option value="all">全部责任单位</option></select></div><div class="card" style="padding:0 18px 6px"><div id="svList"></div></div></div><div class="page" id="page-plan"><div class="action-bar"><button class="btn btn-pri" onclick="showPlForm()">+ 新增事项</button></div><div class="type-tabs" id="plTypeTabs"><button class="type-tab active" data-type="all" onclick="switchPlType(\'all\')">全部</button><button class="type-tab" data-type="meeting" onclick="switchPlType(\'meeting\')">会议</button><button class="type-tab" data-type="research" onclick="switchPlType(\'research\')">调研</button><button class="type-tab" data-type="report" onclick="switchPlType(\'report\')">汇报</button></div><div class="filter-bar"><input class="f-inp" id="plSearch" placeholder="搜索..." oninput="renderPl()"><select id="plStatusFilter" onchange="renderPl()"><option value="all">全部</option><option value="pending">未开展</option><option value="done">已开展</option></select><select id="plDeptFilter" onchange="renderPl()"><option value="all">全部牵头部门</option></select></div><div class="card" style="padding:0 18px 6px"><div id="plList"></div></div></div></div><div class="f-overlay" id="formOverlay"><div class="f-box" id="formBox"></div></div><div class="cf-overlay" id="cfOverlay"><div class="cf-box"><h3 style="color:#333;font-size:15px" id="cfTitle">确认？</h3><p id="cfMsg"></p><div><button class="btn btn-out" onclick="closeCf()">取消</button><button class="btn btn-pri" id="cfBtn" style="background:#e74c3c">确认</button></div></div></div><div class="toast" id="toast"></div>\n<script>window.__SHARE_DATA__=JSON.parse(decodeURIComponent("'+dataStr+'"));<\/script>\n<script>'+scriptText+'<\/script>\n</body>\n</html>';
+    downloadHtml(html,'工作看板_分享版_'+today()+'.html');
+  }catch(e){toast('生成失败:'+e.message)}
+}
+function downloadHtml(html,fileName){
+  let blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  let url=URL.createObjectURL(blob);
+  let a=document.createElement('a');a.href=url;a.download=fileName;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  toast('分享版已生成');
+}
+function importData(e){
+  let file=e.target.files[0];if(!file)return;
+  let r=new FileReader();
+  r.onload=function(ev){try{let d=JSON.parse(ev.target.result);if(!d.supervises){toast('文件格式不对');return}cf('导入备份','导入将覆盖当前所有数据，确定吗？',()=>{data=d;save();renderAll();closeCf();toast('导入成功')})}catch{toast('文件解析失败')}};
+  r.readAsText(file);e.target.value=''
+}
+
+// ===== 全局渲染 =====
+function renderAll(){renderDB();renderSv();renderPl()}
+
+// ===== 日期 =====
+(function(){let d=new Date(),w=['日','一','二','三','四','五','六'];$('dateDisplay').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+w[d.getDay()]})();
+
+// ===== 启动 =====
+// 徽章
+$('svBadge').textContent=data.supervises.filter(a=>a.status!=='done').length;
+$('svBadge').style.display=data.supervises.filter(a=>a.status!=='done').length?'':'none';
+
+renderAll();
+$('formOverlay').addEventListener('click',function(e){if(e.target===this)closeForm()});
+$('cfOverlay').addEventListener('click',function(e){if(e.target===this)closeCf()});
+console.log('看板 v3 |',data.supervises.length,'交办,',data.plans.length,'统筹');
+</script>
+</body>
+</html>
